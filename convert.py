@@ -256,19 +256,39 @@ def convert_red_to_md3_typesetting(input_path, output_path):
     print(f"[RED->MD3 Typesetting] Processing: {input_path}")
     written_files = set()
     with zipfile.ZipFile(input_path, 'r') as zin, zipfile.ZipFile(output_path, 'w', zipfile.ZIP_DEFLATED) as zout:
-        schema_file = None
-        bg_file = None
+        schema_entries = []
+        bg_files = []
         for n in zin.namelist():
-            if n.endswith('schema.json'):
-                schema_file = n
+            if zin.getinfo(n).is_dir():
+                continue
+            if n.endswith('schema.json') and 'reader_schema' in n:
+                try:
+                    schema_entries.append((n, json.loads(zin.read(n).decode('utf-8', errors='ignore'))))
+                except Exception:
+                    pass
             elif 'reader_schema' in n and (n.endswith('.img') or n.endswith('.jpg') or n.endswith('.png')):
-                bg_file = n
-        
-        if not schema_file:
+                bg_files.append(n)
+
+        if not schema_entries:
             print('No schema.json found in red file')
             return
-            
-        schema_data = json.loads(zin.read(schema_file).decode('utf-8', errors='ignore'))
+
+        def reader_bg(schema_path, schema):
+            raw_hash = str(schema.get('backgroundImageUrl', '') or '').strip()
+            if re.fullmatch(r'[0-9a-fA-F]{32}', raw_hash):
+                match = next((n for n in bg_files if raw_hash.lower() in n.lower()), None)
+                if match:
+                    return match
+            directory = schema_path.rsplit('/', 1)[0] + '/' if '/' in schema_path else ''
+            return next((n for n in bg_files if directory and n.startswith(directory)), None)
+
+        day_entry = next((e for e in schema_entries if e[1].get('themeMode') == 'light'), None) \
+            or next((e for e in schema_entries if e[1].get('themeMode') != 'dark'), schema_entries[0])
+        night_entry = next((e for e in schema_entries if e is not day_entry and (e[1].get('themeMode') == 'dark' or e[1].get('useDarkMode'))), None) \
+            or next((e for e in schema_entries if e is not day_entry), None)
+        schema_path, schema_data = day_entry
+        night_schema = night_entry[1] if night_entry else {}
+        dark_schema = night_schema or schema_data.get('darkColorSchema') or {}
         layout_cfg = {}
         if 'layoutConfig' in schema_data:
             if isinstance(schema_data['layoutConfig'], str):
@@ -280,17 +300,29 @@ def convert_red_to_md3_typesetting(input_path, output_path):
                 layout_cfg = schema_data['layoutConfig']
         
         bg_filename = ''
+        bg_file = reader_bg(schema_path, schema_data)
         if bg_file:
             bg_filename = 'bg_reader.jpg'
             safe_write_zip(zout, written_files, bg_filename, zin.read(bg_file))
-            
+        bg_dark_filename = ''
+        bg_dark_file = reader_bg(night_entry[0], night_schema) if night_entry else None
+        if bg_dark_file == bg_file and len(bg_files) > 1:
+            bg_dark_file = next((n for n in bg_files if n != bg_file), bg_dark_file)
+        if bg_dark_file:
+            bg_dark_filename = 'bg_reader_night.jpg'
+            safe_write_zip(zout, written_files, bg_dark_filename, zin.read(bg_dark_file))
+
         read_config = {
             'name': schema_data.get('name', 'Redden 排版'),
             'bgType': 2 if bg_filename else 0,
             'bgStr': bg_filename,
+            'bgTypeNight': 2 if bg_dark_filename else 0,
+            'bgStrNight': bg_dark_filename,
             'bgAlpha': 100,
             'textColor': schema_data.get('textColor', '#3E3D3B'),
-            'textColorNight': '#ADADAD',
+            'textColorNight': dark_schema.get('textColor', '#ADADAD'),
+            'textAccentColor': schema_data.get('primaryColor', '#8A9E8B'),
+            'textAccentColorNight': dark_schema.get('primaryColor', '#FE4D55'),
             'lineSpacingExtra': int(layout_cfg.get('lineSpacing', 12)),
             'paragraphSpacing': int(layout_cfg.get('paragraphSpacing', 18)),
             'textSize': int(layout_cfg.get('fontSize', 17)),
@@ -544,13 +576,15 @@ def convert_red_v2_to_md3(input_path, output_dir, base_name):
             pos = idx + 8
 
     theme_meta = {}
-    reader_meta = {}
+    reader_schemas = []
     for s in schemas:
         if isinstance(s, dict):
             if 'light' in s and isinstance(s['light'], dict) and 'primaryColor' in s['light']:
                 theme_meta = s
             elif 'backgroundColor' in s and 'textColor' in s and 'layoutConfig' in s:
-                reader_meta = s
+                reader_schemas.append(s)
+    reader_meta = next((s for s in reader_schemas if s.get('themeMode') != 'dark'), reader_schemas[0] if reader_schemas else {})
+    reader_meta_dark = next((s for s in reader_schemas if s is not reader_meta), {})
     
     # 3. Extract JPEG image blobs
     jpegs = []
@@ -639,12 +673,20 @@ def convert_red_v2_to_md3(input_path, output_dir, base_name):
         bg_name = 'bg_reader.jpg' if len(jpegs) > 1 else ''
         if bg_name:
             safe_write_zip(zout, written_files, bg_name, jpegs[1])
-        
+        bg_dark_name = 'bg_reader_night.jpg' if len(jpegs) > 2 else ''
+        if bg_dark_name:
+            safe_write_zip(zout, written_files, bg_dark_name, jpegs[2])
+
         read_config = {
             "bgStr": bg_name,
             "bgType": 2 if bg_name else 0,
+            "bgStrNight": bg_dark_name,
+            "bgTypeNight": 2 if bg_dark_name else 0,
             "name": name,
             "textColor": reader_meta.get('textColor', '#3E3D3B'),
+            "textColorNight": reader_meta_dark.get('textColor', '#ADADAD'),
+            "textAccentColor": reader_meta.get('primaryColor', '#8A9E8B'),
+            "textAccentColorNight": reader_meta_dark.get('primaryColor', '#FE4D55'),
             "textSize": 16,
             "lineSpacingExtra": 14,
             "paragraphIndent": "　"

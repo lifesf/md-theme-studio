@@ -1179,12 +1179,27 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       // Check Reader Typesetting components
-      const schemaFile = names.find(n => n.endsWith('schema.json') && n.includes('reader_schema'));
-      if (schemaFile) {
+      const schemaFiles = names.filter(n => n.endsWith('schema.json') && n.includes('reader_schema'));
+      if (schemaFiles.length) {
         item.hasReader = true;
         if (!item.sourceFormat) item.sourceFormat = 'reeden';
-        const schemaMeta = JSON.parse(await zip.file(schemaFile).async('text'));
-        item.parsedReader = await extractRedReader(zip, schemaMeta);
+        const schemas = [];
+        for (const schemaPath of schemaFiles) {
+          try {
+            schemas.push({ file: schemaPath, data: JSON.parse(await zip.file(schemaPath).async('text')) });
+          } catch (e) {}
+        }
+        const dayEntry = schemas.find(s => s.data && s.data.themeMode === 'light')
+          || schemas.find(s => s.data && s.data.themeMode !== 'dark')
+          || schemas[0];
+        const nightEntry = schemas.find(s => s !== dayEntry && s.data && (s.data.themeMode === 'dark' || s.data.useDarkMode))
+          || schemas.find(s => s !== dayEntry && s.data)
+          || null;
+        item.parsedReader = await extractRedReader(zip, dayEntry && dayEntry.data ? dayEntry.data : {}, {
+          nightSchema: nightEntry && nightEntry.data ? nightEntry.data : null,
+          daySchemaFile: dayEntry ? dayEntry.file : null,
+          nightSchemaFile: nightEntry ? nightEntry.file : null
+        });
       } else if (names.includes('readConfig.json')) {
         item.hasReader = true;
         const readCfg = JSON.parse(await zip.file('readConfig.json').async('text'));
@@ -2051,7 +2066,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Extract Reader Typesetting from RED
-  async function extractRedReader(zip, schemaMeta) {
+  async function extractRedReader(zip, schemaMeta, options = {}) {
     let layoutCfg = {};
     if (schemaMeta.layoutConfig) {
       if (typeof schemaMeta.layoutConfig === 'string') {
@@ -2061,7 +2076,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const darkSchema = schemaMeta.darkColorSchema || layoutCfg.darkColorSchema || {};
+    const nightSchema = options.nightSchema || schemaMeta.darkColorSchema || layoutCfg.darkColorSchema || {};
+    const darkSchema = nightSchema;
     const r = {
       name: schemaMeta.name || 'Reeden 排版',
       sourceFormat: 'reeden',
@@ -2077,14 +2093,35 @@ document.addEventListener('DOMContentLoaded', () => {
       bgDarkBlobUrl: null,
       layoutConfig: layoutCfg,
       rawSchema: schemaMeta,
+      darkSchema: Object.keys(darkSchema).length ? darkSchema : null,
       extraFiles: {}
     };
 
-    const bgFile = Object.keys(zip.files).find(n => n.includes('reader_schema') && (n.endsWith('.img') || n.endsWith('.jpg') || n.endsWith('.png')));
+    const readerImages = Object.keys(zip.files).filter(n =>
+      !zip.files[n].dir && n.includes('reader_schema') && /\.(img|jpe?g|png|webp)$/i.test(n)
+    );
+    const findSchemaImage = (schemaFile, schema) => {
+      const dir = schemaFile && schemaFile.includes('/') ? schemaFile.slice(0, schemaFile.lastIndexOf('/') + 1) : '';
+      const rawHash = String((schema && schema.backgroundImageUrl) || '').trim();
+      const hash = /^[0-9a-f]{32}$/i.test(rawHash) ? rawHash.toLowerCase() : '';
+      return readerImages.find(n => hash && n.toLowerCase().includes(hash))
+        || readerImages.find(n => dir && n.startsWith(dir))
+        || null;
+    };
+    const bgFile = findSchemaImage(options.daySchemaFile, schemaMeta);
     if (bgFile) {
       const blob = await zip.file(bgFile).async('blob');
       r.bgBlob = blob;
       r.bgBlobUrl = URL.createObjectURL(blob);
+    }
+    let bgDarkFile = findSchemaImage(options.nightSchemaFile, darkSchema);
+    if (bgDarkFile === bgFile && readerImages.length > 1) {
+      bgDarkFile = readerImages.find(n => n !== bgFile) || bgDarkFile;
+    }
+    if (bgDarkFile) {
+      const blob = await zip.file(bgDarkFile).async('blob');
+      r.bgDarkBlob = blob;
+      r.bgDarkBlobUrl = URL.createObjectURL(blob);
     }
 
     for (const fn of Object.keys(zip.files)) {
@@ -2685,12 +2722,14 @@ document.addEventListener('DOMContentLoaded', () => {
       readerBookName.textContent = displayName;
       readerTitleText.textContent = '第一章 序章';
 
-      const activeReaderBgUrl = isNight && readerData.bgDarkBlobUrl ? readerData.bgDarkBlobUrl : readerData.bgBlobUrl;
+      const activeReaderBgUrl = isNight ? readerData.bgDarkBlobUrl : readerData.bgBlobUrl;
       if (activeReaderBgUrl) {
         readerScreen.style.backgroundImage = `url('${activeReaderBgUrl}')`;
       } else {
         readerScreen.style.backgroundImage = 'none';
-        readerScreen.style.backgroundColor = readerData.backgroundColor || (isNight ? '#1e2428' : '#f4f1ec');
+        readerScreen.style.backgroundColor = isNight
+          ? (readerData.backgroundColorNight || '#1e2428')
+          : (readerData.backgroundColor || '#f4f1ec');
       }
 
       let textColor = isNight ? (readerData.textColorNight || '#5C5C5C') : (readerData.textColor || '#474747');
@@ -2706,8 +2745,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const pIndent = layout.paragraphIndent !== undefined ? layout.paragraphIndent : '2em';
 
       // Accent Color, Underline & Text Shadow
-      const accentColor = (readerData.readConfig && readerData.readConfig.textAccentColor) || '#8a9e8b';
-      const underlineColor = (readerData.readConfig && readerData.readConfig.underlineColor) || textColor;
+      const accentColor = isNight
+        ? ((readerData.readConfig && readerData.readConfig.textAccentColorNight) || readerData.primaryColorNight || '#9cb09d')
+        : ((readerData.readConfig && readerData.readConfig.textAccentColor) || readerData.primaryColor || '#8a9e8b');
+      const underlineColor = isNight
+        ? ((readerData.readConfig && readerData.readConfig.underlineColorNight) || textColor)
+        : ((readerData.readConfig && readerData.readConfig.underlineColor) || textColor);
       const dialogue = $('readerDialogue');
       if (dialogue) {
         dialogue.style.borderColor = accentColor;
@@ -3169,8 +3212,6 @@ document.addEventListener('DOMContentLoaded', () => {
         headerMode: 1,
         shadowRadius: 0,
         shadowColor: '#28282A',
-        textColor: '#FF000000',
-        textColorNight: '#FFB6B6B6',
         tipHeaderLeft: 1,
         tipHeaderMiddle: 0,
         tipHeaderRight: 0,
@@ -3350,6 +3391,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (r.bgDarkBlob) {
       bgDarkFilename = await imageFileName(r.bgDarkBlob, 'bg_night');
       zip.file(bgDarkFilename, r.bgDarkBlob);
+    }
+    if (r.extraFiles) {
+      Object.keys(r.extraFiles).forEach(fn => {
+        const content = r.extraFiles[fn];
+        if (content && (content instanceof Blob || content instanceof ArrayBuffer || typeof content === 'string')) {
+          zip.file(fn, content);
+        }
+      });
     }
     let cfg;
     if (r.sourceFormat === 'archive' && r.readConfig) {
