@@ -3006,6 +3006,15 @@ body {
   .ai-desc { white-space: normal; }
   .ai-export { min-width: 48px; }
 
+  .format-switch-4 { gap: 6px; }
+  .format-switch-4 .format-chip {
+    min-height: 44px;
+    font-size: 11px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
   .phone-wrapper {
     padding: 2px 0 0;
     align-items: center;
