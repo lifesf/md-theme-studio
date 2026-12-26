@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>三格式美化互转 — Morandi Theme Studio</title>
-  <meta name="description" content="Reeden (.red)、Archive (.zip) 与 MD3 (.zip) 主题和排版美化互相转换，按目标软件原生结构重新打包">
+  <title>四格式美化互转 — Morandi Theme Studio</title>
+  <meta name="description" content="Reeden (.red)、Archive (.zip)、MD3 (.zip) 与云端阅读 (.zip) 主题和排版美化互相转换，按目标软件原生结构重新打包">
   
   <!-- PWA & iOS Web App Desktop Installation Meta Tags -->
   <meta name="theme-color" content="#f4f1ec">
@@ -32,7 +32,7 @@
       <img src="icon.png" alt="Logo" class="brand-app-icon">
       <div class="brand-text">
         <span class="brand-name">Morandi Studio</span>
-        <span class="brand-sub">三格式美化互转</span>
+        <span class="brand-sub">四格式美化互转</span>
       </div>
     </div>
 
@@ -70,10 +70,10 @@
       <!-- Studio Intro -->
       <div class="studio-intro">
         <div class="studio-eyebrow"><span>MORANDI STUDIO</span><i></i><span>FORMAT BRIDGE</span></div>
-        <h1 class="studio-title">让主题在三种软件间，<br>自由<em>流转</em>。</h1>
-        <p class="studio-sub">Reeden / Archive / MD3 三套美化格式互相转换，主题与排版分别按目标软件的原生结构重新打包。</p>
+        <h1 class="studio-title">让主题在四种软件间，<br>自由<em>流转</em>。</h1>
+        <p class="studio-sub">Reeden / Archive / MD3 / 云端阅读 四套美化格式互相转换，主题与排版按目标软件的原生结构重新打包。</p>
         <div class="studio-meta">
-          <span class="meta-chip"><i class="fa-solid fa-right-left"></i> 三向互转</span>
+          <span class="meta-chip"><i class="fa-solid fa-right-left"></i> 四向互转</span>
           <span class="meta-chip"><i class="fa-solid fa-layer-group"></i> 主题 + 排版</span>
           <span class="meta-chip"><i class="fa-solid fa-lock"></i> 本地处理</span>
         </div>
@@ -99,8 +99,8 @@
           <p class="drop-sub">自动识别主题包 / 排版包，可多选批量转换</p>
           <div class="format-row">
             <span class="fmt-tag"><i class="fa-solid fa-tag"></i> .red</span>
-            <span class="fmt-tag"><i class="fa-solid fa-tag"></i> .rgshare</span>
             <span class="fmt-tag"><i class="fa-solid fa-tag"></i> .zip</span>
+            <span class="fmt-tag"><i class="fa-solid fa-tag"></i> yundu-theme.zip</span>
           </div>
         </div>
 
@@ -113,7 +113,7 @@
         <div class="section-header">
           <i class="fa-solid fa-sliders"></i>
           <span>导出设置</span>
-          <span class="section-hint">MD3 / ARCHIVE / REEDEN</span>
+          <span class="section-hint">MD3 / ARCHIVE / REEDEN / 云端阅读</span>
         </div>
 
         <div class="form-stack">
@@ -128,7 +128,7 @@
             <span class="form-label">
               <i class="fa-solid fa-file-zipper"></i> 目标格式
             </span>
-            <div class="format-switch format-switch-3" id="exportFormatGroup" role="group" aria-label="目标软件格式">
+            <div class="format-switch format-switch-4" id="exportFormatGroup" role="group" aria-label="目标软件格式">
               <button type="button" class="format-chip active" data-format="md3" aria-pressed="true">
                 <i class="fa-solid fa-layer-group"></i>
                 <span>MD3</span>
@@ -143,6 +143,11 @@
                 <i class="fa-solid fa-book-open"></i>
                 <span>Reeden</span>
                 <small>.red</small>
+              </button>
+              <button type="button" class="format-chip" data-format="yundu" aria-pressed="false">
+                <i class="fa-solid fa-cloud"></i>
+                <span>云端阅读</span>
+                <small>.zip</small>
               </button>
             </div>
           </div>
@@ -185,6 +190,18 @@
                 <i class="fa-solid fa-arrow-down"></i><span>导出</span>
               </button>
             </div>
+
+            <div class="archive-item" id="archiveItemFull" style="display: none;">
+              <span class="ai-icon"><i class="fa-solid fa-layer-group"></i></span>
+              <div class="ai-body">
+                <div class="ai-title">主题+排版 <span class="ai-badge">FULL</span></div>
+                <p class="ai-desc">主题包 + 排版包 · 单文件合并</p>
+                <p class="ai-state" id="archiveFullState">等待导入</p>
+              </div>
+              <button type="button" class="ai-export" id="exportFullBtn" disabled>
+                <i class="fa-solid fa-arrow-down"></i><span>导出</span>
+              </button>
+            </div>
           </div>
 
           <div class="archive-summary">
@@ -195,7 +212,7 @@
 
         <div class="reeden-pair" id="reedenPairPanel">
           <div class="reeden-pair-head">
-            <span><i class="fa-solid fa-link"></i> Reeden 双文件打包</span>
+            <span><i class="fa-solid fa-link"></i> <span id="pairPanelTitle">Reeden 双文件打包</span></span>
             <button type="button" id="reedenAddFilesBtn">添加文件</button>
           </div>
           <div class="pair-row">
@@ -249,7 +266,7 @@
 
         <div class="import-tip-box" id="importTipBox" style="display: none;">
           <i class="fa-solid fa-lightbulb"></i> <b>极速导入技巧：</b><br>
-          下载后在手机<b>通知栏或下载列表</b>中点击对应文件：MD3 / Archive 导入主题 ZIP，Reeden 导入 `.red` 主题包。主题与排版需要分别导入时，请分别保存对应 ZIP。
+          下载后在手机<b>通知栏或下载列表</b>中点击对应文件：MD3 / Archive 导入主题 ZIP，Reeden 导入 `.red` 主题包，云端阅读导入 `yundu-theme.zip`（含主题与排版）。主题与排版需要分别导入时，请分别保存对应 ZIP。
         </div>
 
         <p class="hint-text"><i class="fa-solid fa-shield-halved"></i> 100% 本地计算 · 不上传任何文件</p>
@@ -307,6 +324,7 @@
         <div class="cal-targets" id="calTargets">
           <button type="button" class="active" data-preview-target="md3">MD3 预览</button>
           <button type="button" data-preview-target="archive">Archive 预览</button>
+          <button type="button" data-preview-target="yundu">云端阅读预览</button>
         </div>
         <p class="cal-note" id="calNote">按目标格式自动换算页眉、页脚、标题、正文上下位置；参考线用于核对转换结果。</p>
       </div>

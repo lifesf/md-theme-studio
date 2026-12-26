@@ -1,20 +1,21 @@
-# 🎨 Morandi Theme Studio — 三格式美化互转
+# 🎨 Morandi Theme Studio — 四格式美化互转
 
-一个纯前端、离线运行的 **Reeden / Archive / MD3 美化转换器**。读取三种软件的真实主题包结构，按目标软件的原生格式重新打包，而不是简单改后缀。
+一个纯前端、离线运行的 **Reeden / Archive / MD3 / 云端阅读 美化转换器**。读取四种软件的真实主题包结构，按目标软件的原生格式重新打包，而不是简单改后缀。
 
 ![三格式美化互转](docs/archive-preview.png)
 
 ---
 
-## 📦 三种软件的真实格式
+## 📦 四种软件的真实格式
 
 | 软件 | 主题美化 | 排版美化 | 容器 |
 | --- | --- | --- | --- |
 | **MD3** | `manifest.json` + `assets/` + `cover-albums/` | `readConfig.json` + 背景图 | `.zip` |
 | **Archive** | `appearance_kit.json` + `theme_day.zip` / `theme_night.zip` / `top_bar_*.zip` / `navigation_bar_day.zip` / `cover_collection_day.zip` | `readConfig.json` + 背景图 | `.zip` |
 | **Reeden** | `theme.json` + `light/theme_bg.img` + `navbar_pack/` + `cover_gallery/` + `reader_schema/` | 同左，排版在 `reader_schema/<id>/schema.json` | `.red`（`RED\x04` + ZIP） |
+| **云端阅读** | `theme.json`（`format: yundu-theme-zip`, `version: 3`, `theme: ThemeConfig`）+ `bg.*` / `dialog_bg.*` / `menu_*_bg.*` | `reader/layout.json`（`format: yundu-layout`, `version: 5`, `layout: Config`）+ `reader/bg_light.*` / `bg_dark.*` / `menu_*.*` / `title_bg.*` / `font.*` | `.zip`（`yundu-theme.zip`；也可单独导入 `yundu-layout_*.zip`） |
 
-> MD3 与 Archive 的主题、排版是分开导入的；Reeden 的一个 `.red` 同时包含主题与排版。
+> MD3 与 Archive 的主题、排版是分开导入的；Reeden 的一个 `.red` 与云端阅读的一个 `yundu-theme.zip` 同时包含主题与排版。云端阅读格式由 APK（`com.novel.reader` 的 `ReadingThemeZip` / `ReaderLayouts` / `ThemeConfig`）解析得到。
 
 Reeden `.red` 有两种真实容器：
 
@@ -31,6 +32,7 @@ Reeden `.red` 有两种真实容器：
 - Archive → Reeden
 - MD3 → Archive
 - MD3 → Reeden
+- 任意格式 ↔ 云端阅读（`yundu-theme.zip`）
 - 各格式内部重新导出（会按原格式重建，不丢基础结构）
 
 ### 主题与排版分开的软件
@@ -47,9 +49,9 @@ Reeden 输出为单个 `.red`，会同时写入主题、导航图标、封面和
 
 ## ✨ 界面
 
-- 三目标格式切换：**MD3 / Archive / Reeden**
-- **自动排版校准预览**：阅读预览提供 MD3 / Archive 两个目标软件视角，按目标格式的 `paddingTop / paddingBottom / headerPadding / footerPadding / titleTop / titleBottom / titleSize` 自动渲染，并显示页眉、标题、正文、页脚、背景焦点参考线；不提供手动滑块，也不需要修改页眉页脚内容。
-- **转 Red 独立双文件打包**：选择 Reeden 后会出现「主题来源 / 排版来源」两个下拉框，可分别选择任意已导入的 Arc / MD3 / Reeden 文件，再合并成一个 `.red`；不再依赖当前只选中一个文件去猜配对
+- 四目标格式切换：**MD3 / Archive / Reeden / 云端阅读**
+- **自动排版校准预览**：阅读预览提供 MD3 / Archive / 云端阅读三个目标软件视角，按目标格式自动换算并渲染，显示页眉、标题、正文、页脚、背景焦点参考线；不提供手动滑块，也不需要修改页眉页脚内容。
+- **单包独立双来源打包**：选择 Reeden 或云端阅读后会出现「主题来源 / 排版来源」两个下拉框，可分别选择任意已导入的文件，再合并成一个 `.red` 或 `yundu-theme.zip`
 - 主题美化、排版美化分别显示识别状态与队列配对来源
 - 一键导出主题 + 排版（MD3 / Archive 为两个原生 ZIP，Reeden 为一个 `.red`）
 - 深色 / 浅色主题、移动端适配、本地文件不上传
@@ -64,6 +66,7 @@ Reeden 输出为单个 `.red`，会同时写入主题、导航图标、封面和
 - Reeden → Reeden 会保留原始 `theme.json` 的 alpha 颜色和额外字段，写入日/夜两套 `reader_schema` 与两张 `bg.img`，封面按真实格式（PNG/JPEG）命名；不再只写一套 schema。
 - Archive APK 的 `titleSize` 是**相对正文字号的增量**（`titlePx = textSize + titleSize`），导出时写入增量而不是绝对字号。
 - 排版背景图导出时按内容 MD5 生成唯一文件名（如 `bg_f9a37d5788f0db29.jpg`），避免目标软件 `files/bg/` 里已有同名 `bg_reader.jpg` 时不覆盖旧图，导致“网页预览对、导入后背景不对”。
+- 云端阅读 `layout` 使用 `fontSize`（sp）、`lineHeight`（倍率）、`paragraph`、`marginLeft/Right/Top/Bottom`、`headerMargin*`、`footerMargin*`、`titleSize` 等字段；与 MD3 互换按 `0.8` 比例归一，`indentChars` 转为全角空格，主题 `ThemeConfig.extra` 在云端阅读之间互转时原样保留。
 
 ---
 

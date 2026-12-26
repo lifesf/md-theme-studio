@@ -1,7 +1,7 @@
 /**
- * Morandi Theme Studio — app.js v8 (Format Bridge)
- * Converts Reeden .red, Archive appearance_kit ZIP and MD3 manifest ZIP.
- * Each target is rebuilt in its native structure; no extension-renaming shortcuts.
+ * Morandi Theme Studio — app.js v9 (Four-Format Bridge)
+ * Converts Reeden .red, Archive appearance_kit ZIP, MD3 manifest ZIP and
+ * 云端阅读 yundu-theme ZIP. Each target is rebuilt in its native structure.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     queue: [],           // Array of QueueItem
     activeId: null,
     batchMode: 'full',
-    exportFormat: 'md3', // 'md3' | 'archive' | 'reeden'
+    exportFormat: 'md3', // 'md3' | 'archive' | 'reeden' | 'yundu'
     reedenPair: { uiId: null, readerId: null },
     previewTarget: 'md3',
     calibration: {
@@ -101,6 +101,13 @@ document.addEventListener('DOMContentLoaded', () => {
       cardTitle: 'Reeden 主题包',
       packageLabel: 'Reeden RED 包',
       note: '单个 .red 同时包含主题与排版'
+    },
+    yundu: {
+      label: '云端阅读',
+      ext: '.zip',
+      cardTitle: '云端阅读主题',
+      packageLabel: 'yundu-theme.zip',
+      note: '单个 ZIP 含 theme.json、背景图与 reader/layout.json'
     }
   };
 
@@ -127,6 +134,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const splitExportButtons = $('splitExportButtons');
   const exportUiBtn        = $('exportUiBtn');
   const exportReaderBtn    = $('exportReaderBtn');
+  const exportFullBtn      = $('exportFullBtn');
+  const archiveItemFull    = $('archiveItemFull');
+  const archiveFullState   = $('archiveFullState');
   const exportFormatGroup  = $('exportFormatGroup');
   const archiveItemUi      = $('archiveItemUi');
   const archiveItemReader  = $('archiveItemReader');
@@ -143,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const reedenReaderSelect = $('reedenReaderSelect');
   const reedenAddFilesBtn  = $('reedenAddFilesBtn');
   const reedenPairNote     = $('reedenPairNote');
+  const pairPanelTitle     = $('pairPanelTitle');
 
   const themeNameInput     = $('themeNameInput');
 
@@ -596,7 +607,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ── Export Format Switch ────────────────────────────────────────
   function setExportFormat(format, persist = true) {
-    state.exportFormat = ['md3', 'archive', 'reeden'].includes(format) ? format : 'md3';
+    state.exportFormat = ['md3', 'archive', 'reeden', 'yundu'].includes(format) ? format : 'md3';
     if (exportFormatGroup) {
       exportFormatGroup.querySelectorAll('.format-chip').forEach(chip => {
         const active = chip.dataset.format === state.exportFormat;
@@ -638,7 +649,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (calTargets) {
     calTargets.querySelectorAll('[data-preview-target]').forEach(btn => {
       btn.addEventListener('click', () => {
-        state.previewTarget = btn.dataset.previewTarget === 'archive' ? 'archive' : 'md3';
+        const t = btn.dataset.previewTarget;
+        state.previewTarget = ['archive', 'yundu'].includes(t) ? t : 'md3';
         calTargets.querySelectorAll('[data-preview-target]').forEach(b => {
           b.classList.toggle('active', b.dataset.previewTarget === state.previewTarget);
         });
@@ -993,6 +1005,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const ui = state.queue.find(q => q.id === state.reedenPair.uiId) || null;
     const reader = state.queue.find(q => q.id === state.reedenPair.readerId) || null;
+    if (pairPanelTitle) {
+      pairPanelTitle.textContent = state.exportFormat === 'yundu'
+        ? '云端阅读单包合并' : 'Reeden 双文件打包';
+    }
     if (reedenPairNote) {
       reedenPairNote.classList.toggle('is-ready', !!ui && !!reader);
       reedenPairNote.classList.toggle('is-missing', !ui || !reader);
@@ -1001,9 +1017,9 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (!ui && !reader) {
         reedenPairNote.textContent = '请先把主题包和排版包一起拖入上方，再分别选择。';
       } else if (!ui) {
-        reedenPairNote.textContent = '还缺主题包：请导入 Arc / MD3 主题 ZIP。';
+        reedenPairNote.textContent = '还缺主题包：请导入任意格式的 UI 主题包。';
       } else {
-        reedenPairNote.textContent = '还缺排版包：请导入 Arc / MD3 排版 ZIP。';
+        reedenPairNote.textContent = '还缺排版包：请导入任意格式的排版包。';
       }
     }
     return { ui, reader };
@@ -1014,13 +1030,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeItem = state.queue.find(q => q.id === state.activeId);
     if (panelLeft) panelLeft.classList.toggle('has-files', !!activeItem);
     updateReedenPairOptions(activeItem);
-    const pair = state.exportFormat === 'reeden' ? getReedenPair(activeItem) : resolveSourcePair(activeItem);
+    const isSinglePackage = ['reeden', 'yundu'].includes(state.exportFormat);
+    const pair = isSinglePackage ? getReedenPair(activeItem) : resolveSourcePair(activeItem);
     const hasUi = !!pair.ui;
     const hasReader = !!pair.reader;
     const moduleCount = Number(hasUi) + Number(hasReader);
     const format = FORMAT_META[state.exportFormat] ? state.exportFormat : 'md3';
     const meta = FORMAT_META[format];
-    const ext = format === 'reeden' ? '.red' : '.zip';
+    const ext = FORMAT_META[format].ext;
     if (panelLeft) panelLeft.dataset.target = format;
 
     if (archiveExtBadge) {
@@ -1053,12 +1070,21 @@ document.addEventListener('DOMContentLoaded', () => {
         : (activeItem ? '队列中未找到排版模块' : '等待导入');
     }
 
+    const showFull = format === 'yundu' && hasUi && hasReader;
+    if (archiveItemFull) archiveItemFull.style.display = showFull ? '' : 'none';
+    if (archiveFullState) {
+      archiveFullState.textContent = showFull
+        ? (pair.ui === activeItem && pair.reader === activeItem ? '已识别 · 可合并导出' : '已配对 · 可合并导出')
+        : '需同时导入主题与排版';
+    }
+    if (exportFullBtn) exportFullBtn.disabled = !showFull || exportFullBtn.classList.contains('is-loading');
+
     const reedenReady = format !== 'reeden' || (hasUi && hasReader);
 
     if (archiveLive) {
       archiveLive.textContent = !activeItem ? '待导入' : format === 'reeden'
         ? (hasUi && hasReader ? '可打包' : '缺文件')
-        : (moduleCount ? '可转换' : '未识别');
+        : (moduleCount ? '可打包' : '未识别');
       archiveLive.classList.toggle('is-ready', !!activeItem && (format === 'reeden' ? reedenReady : moduleCount > 0));
       archiveLive.classList.toggle('is-empty', !!activeItem && (format === 'reeden' ? !reedenReady : moduleCount === 0));
     }
@@ -1066,10 +1092,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (archiveSummary) {
       if (!activeItem) {
         archiveSummary.textContent = '导入主题后，自动识别可转换模块';
+      } else if (format === 'yundu') {
+        archiveSummary.textContent = hasUi && hasReader
+          ? '将输出 3 个 ZIP：主题美化 / 排版美化 / 主题+排版'
+          : `将输出 1 个 ${meta.label} 原生 ZIP · ${hasUi ? '主题美化' : '排版美化'}`;
       } else if (format === 'reeden') {
         archiveSummary.textContent = hasUi && hasReader
-          ? '已选择主题 + 排版，将合并为 1 个 .red'
-          : '转 Red 必须同时选择主题来源和排版来源';
+          ? `已选择主题 + 排版，将合并为 1 个 ${meta.ext}`
+          : `转 ${meta.label} 必须同时选择主题来源和排版来源`;
       } else if (!moduleCount) {
         archiveSummary.textContent = '未识别到可转换的美化模块';
       } else {
@@ -1082,10 +1112,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let label = `导出 ${meta.label} 主题 + 排版`;
-    let sub = format === 'reeden' ? '单个 .red 文件 · 主题与排版一起导入' : '2 个 ZIP · 主题与排版分别导入';
-    if (format === 'reeden') {
-      label = reedenReady ? '打包为 Reeden .red' : '请选择主题与排版来源';
-      sub = reedenReady ? '单文件 .red · 含主题 + 排版' : '转 Red 需要两个文件';
+    let sub = isSinglePackage ? `单个 ${meta.ext} 文件 · 主题与排版一起导入` : '2 个 ZIP · 主题与排版分别导入';
+    if (format === 'yundu') {
+      if (hasUi && hasReader) {
+        label = '导出 云端阅读（3 个 ZIP）';
+        sub = '主题美化 / 排版美化 / 主题+排版';
+      } else if (moduleCount === 1) {
+        label = hasUi ? '导出 云端阅读主题美化' : '导出 云端阅读排版美化';
+        sub = `1 个 ZIP · ${meta.label}${hasUi ? '主题包' : '排版包'}`;
+      }
+    } else if (format === 'reeden') {
+      label = reedenReady ? `打包为 ${meta.label} ${meta.ext}` : '请选择主题与排版来源';
+      sub = reedenReady ? `单文件 ${meta.ext} · 含主题 + 排版` : `转 ${meta.label} 需要主题与排版两个来源`;
     } else if (moduleCount === 1) {
       label = hasUi ? `导出 ${meta.label} 主题` : `导出 ${meta.label} 排版`;
       sub = hasUi ? `1 个 ZIP · ${meta.label} 主题包` : `1 个 ZIP · ${meta.label} 排版包`;
@@ -1162,9 +1200,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // Check App UI components
       if (names.includes('theme.json')) {
+        const meta = JSON.parse(await zip.file('theme.json').async('text'));
+        if (meta && meta.format === 'yundu-theme-zip') {
+          item.hasUi = true;
+          item.sourceFormat = 'yundu';
+          item.parsedUi = await extractYunduUi(zip, meta);
+          const layoutPath = names.find(n => n === 'reader/layout.json' || n === 'layout.json');
+          if (layoutPath) {
+            try {
+              const layoutRoot = JSON.parse(await zip.file(layoutPath).async('text'));
+              if (layoutRoot && layoutRoot.format === 'yundu-layout') {
+                item.hasReader = true;
+                item.parsedReader = await extractYunduReader(zip, layoutRoot,
+                  layoutPath.startsWith('reader/') ? 'reader/' : '');
+              }
+            } catch (e) { console.warn('[yundu layout parse]', e); }
+          }
+          item.status = 'ready';
+          renderQueue();
+          return;
+        }
         item.hasUi = true;
         item.sourceFormat = 'reeden';
-        const meta = JSON.parse(await zip.file('theme.json').async('text'));
         item.parsedUi = await extractRedUi(zip, meta);
       } else if (names.includes('appearance_kit.json')) {
         item.hasUi = true;
@@ -1209,6 +1266,13 @@ document.addEventListener('DOMContentLoaded', () => {
             : 'md3';
         }
         item.parsedReader = await extractZipReader(zip, readCfg);
+      } else if (names.includes('layout.json')) {
+        const layoutRoot = JSON.parse(await zip.file('layout.json').async('text'));
+        if (layoutRoot && layoutRoot.format === 'yundu-layout') {
+          item.hasReader = true;
+          item.sourceFormat = 'yundu';
+          item.parsedReader = await extractYunduReader(zip, layoutRoot, '');
+        }
       }
 
       item.status = (item.hasUi || item.hasReader) ? 'ready' : 'error';
@@ -2398,6 +2462,511 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // ── 云端阅读 (yundu-theme-zip / yundu-layout) ─────────────────────
+  // Format read from 云端阅读 APK (com.novel.reader):
+  //   theme.json = { format:"yundu-theme-zip", version:3, theme:ThemeConfig }
+  //   bg.<ext>, dialog_bg.<ext>, menu_top_bg.<ext>, menu_bottom_bg.<ext>
+  //   reader/layout.json = { format:"yundu-layout", version:5, layout:Config }
+  //   reader/bg_light.<ext>, bg_dark.<ext>, bg_eink.<ext>, menu_top.<ext>,
+  //          menu_bottom.<ext>, title_bg.<ext>, font.<ext>, dialog_font.<ext>
+  const YUNDU_THEME_VERSION = 3;
+  const YUNDU_LAYOUT_VERSION = 5;
+  const YUNDU_STANDARD_APP = "云端阅读 / 听雪读书";
+  const YUNDU_STANDARD_NOTE = "完整布局 ZIP：layout.json + 原始背景图/菜单工具栏背景图（不缩放、不重压）。";
+  const YUNDU_STANDARD_LAYOUT = {"name":"默认","bgLight":"#F7F7FA","bgDark":"#111113","bgEink":"#FFFFFF","inkLight":"#DE000000","inkDark":"#FFFFFF","inkEink":"#111111","accentLight":"#0A84FF","accentDark":"#8EA2FF","accentEink":"#111111","bgImageDim":90,"bgAlpha":100,"font":"system","fontFile":"","fontWeight":400,"fontSize":17,"lineHeight":1.4506127834320068,"letter":0,"paragraph":12,"indentChars":2,"marginLeft":24,"marginRight":24,"marginTop":61,"marginBottom":50,"underlineMode":0,"underlineWidth":10,"underlineColor":"","underlineAlpha":55,"underlineOffset":3,"hasChrome":true,"headerMode":1,"footerMode":0,"tipHeaderLeft":1,"tipHeaderMiddle":0,"tipHeaderRight":0,"tipFooterLeft":2,"tipFooterMiddle":0,"tipFooterRight":6,"hasTipTemplates":true,"tipHeaderLeftText":"{章节名}","tipHeaderMiddleText":"","tipHeaderRightText":"{时间}{电量百分比}","tipFooterLeftText":"{书名}","tipFooterMiddleText":"","tipFooterRightText":"{页码} {总进度}","headerLine":false,"footerLine":false,"chromeSize":11,"chromeColor":"","chromeLineColor":"","headerMarginTop":0,"headerMarginBottom":0,"footerMarginTop":0,"footerMarginBottom":0,"titleMode":0,"titleSize":30,"titleTop":71,"titleGap":0,"hasMenu":true,"menuTopBgColor":"","menuTopBgImage":"","menuTopTextColor":"","menuTopIconColor":"","menuBottomBgColor":"","menuBottomBgImage":"","menuBottomTextColor":"","menuBottomIconColor":"","hasExtras":true,"extras":{"title_custom_enabled":false,"title_custom_center":true,"dialog_hl_enabled":false,"dialog_hl_bg_enabled":true,"dialog_hl_random_colors":false,"dialog_hl_font_follow":true,"dialog_hl_bold":false,"dialog_hl_italic":false,"dialog_hl_underline":false,"idea_gradient":false,"title_bg_alpha":100,"title_bg_radius":12,"title_pad_h":12,"title_pad_v":8,"title_margin_top":8,"title_margin_bottom":28,"title_custom_margin_left":24,"title_custom_margin_right":24,"title_custom_size":28,"title_margin_left":24,"title_margin_right":24,"dialog_hl_font_size":21,"dialog_hl_font_weight":400,"dialog_hl_underline_width":10,"dialog_hl_underline_mode":1,"title_html":"","title_bg_image":"","title_text_light":"","title_text_dark":"","title_text_eink":"","title_bg_color":"","dialog_hl_regex":"“[^”\\n]{1,200}”|\"[^\"\\n]{1,200}\"|「[^」\\n]{1,200}」|『[^』\\n]{1,200}』","dialog_hl_rules":"","dialog_hl_font":"system","dialog_hl_font_file":"","dialog_hl_bg_light":"","dialog_hl_bg_dark":"","dialog_hl_bg_eink":"","dialog_hl_bg2_light":"","dialog_hl_bg2_dark":"","dialog_hl_bg2_eink":"","dialog_hl_bg_list_light":"","dialog_hl_bg_list_dark":"","dialog_hl_bg_list_eink":"","dialog_hl_text_light":"","dialog_hl_text_dark":"","dialog_hl_text_eink":"","dialog_hl_text_list_light":"","dialog_hl_text_list_dark":"","dialog_hl_text_list_eink":"","dialog_hl_underline_light":"","dialog_hl_underline_dark":"","dialog_hl_underline_eink":"","idea_bg_list":"","idea_text_list":""},"showTopBar":false,"showBottomBar":false,"turn":"mesh","turnDuration":0,"turnEasing":0,"turnRadius":0,"turnShadow":100,"progressMode":"chapter","readerDualPage":true,"keepScreenOn":false,"hideReaderTitle":false,"chapterCommentOn":true,"paraCommentOn":true,"paraIconBig":false,"chapterCommentCount":3,"commentPageHeight":70,"commentBgLight":"","commentBgDark":"","commentBorderLight":"","commentBorderDark":"","commentUserLight":"","commentUserDark":"","commentTextLight":"","commentTextDark":"","hlBgColor":"","hlBgAlpha":38,"hlStyle":"","hlGradientColors":"","ideaBgColor":"","ideaBorderColor":"","ideaTagBgColor":"","ideaTagLabel":"","ideaTagTextColor":"","ideaTextColor":"","aloudStrokeColor":"","aloudStrokeWidth":1,"menuShowSource":true,"menuShowRefresh":true,"menuShowCache":true,"menuShowSearch":true,"menuShowAuto":true,"menuShowNight":true,"menuShowChinese":true,"menuTopOrder":"source,refresh,cache","menuFloatOrder":"search,chinese,auto,night"};
+  const YUNDU_STANDARD_THEME = {"name":"当前主题","mode":"light","accent":"","bgLight":"","surfaceLight":"","bgDark":"","surfaceDark":"","appBg":"","appBgBlur":8,"appBgDim":0,"appBgAlpha":100,"rBgLight":"","rInkLight":"","rAccentLight":"","rBgDark":"","rInkDark":"","rAccentDark":"","rBgEink":"","rInkEink":"","rAccentEink":"","readerIncluded":false,"extra":{"theme_ink_light":"","theme_ink_dark":"","theme_title_light":"","theme_title_dark":"","theme_icon_light":"","theme_icon_dark":"","theme_muted_light":"","theme_muted_dark":"","theme_line_light":"","theme_line_dark":"","dialog_bg_color":"","dialog_text_color":"","dialog_icon_color":"","theme_bg_blur":"8","theme_bg_dim":"0","theme_bg_alpha":"100","nav_icon_color_off":"","nav_icon_color_on":"","bottom_bar_style":"2","theme_skip_reader":"true","theme_hide_me_top_bg":"false","skin_widget":"","theme_glass":"false","ui_token_radius":"0","ui_token_card_alpha":"100"}};
+
+  function yunduNum(value, fallback = 0) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function yunduHex(value, fallback = '') {
+    return toCssColor(value, '') || fallback;
+  }
+
+  function yunduArgb(value, fallback = '#FF000000') {
+    return toArgbHex(yunduHex(value, ''), fallback);
+  }
+
+  function yunduFindEntry(zip, base, dirPrefix = '') {
+    const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+    return names.find(n => (!dirPrefix || n.startsWith(dirPrefix)) && n.split('/').pop().startsWith(base + '.')) || '';
+  }
+
+  async function yunduEntryBlob(zip, name) {
+    return name && zip.file(name) ? await zip.file(name).async('blob') : null;
+  }
+
+  function yunduBlobUrl(blob) {
+    return blob ? URL.createObjectURL(blob) : null;
+  }
+
+  function yunduContrastText(bg, fallback) {
+    const bgLum = colorLuminance(bg);
+    return bgLum > 0.45 ? '#2C2A27' : '#EDEAE4';
+  }
+
+  function yunduMuted(bg, ink) {
+    return mixHex(bg, ink, 0.58);
+  }
+
+  async function extractYunduUi(zip, meta) {
+    const theme = (meta && meta.theme) || {};
+    const extra = theme.extra && typeof theme.extra === 'object' ? theme.extra : {};
+    const name = theme.name || '云端阅读主题';
+    const bgLight = yunduHex(theme.bgLight, '#F2F1EC');
+    const bgDark = yunduHex(theme.bgDark, '#111113');
+    const surfaceLight = yunduHex(theme.surfaceLight, '#FBFAF6');
+    const surfaceDark = yunduHex(theme.surfaceDark, '#1C1C1E');
+    const accent = yunduHex(theme.accent, '#8A9E8B');
+    const inkLight = yunduHex(extra.theme_ink_light, yunduContrastText(surfaceLight, '#2C2A27'));
+    const inkDark = yunduHex(extra.theme_ink_dark, yunduContrastText(surfaceDark, '#EDEAE4'));
+    const mutedLight = yunduHex(extra.theme_muted_light, yunduMuted(surfaceLight, inkLight));
+    const mutedDark = yunduHex(extra.theme_muted_dark, yunduMuted(surfaceDark, inkDark));
+    const lineLight = yunduHex(extra.theme_line_light, yunduMuted(surfaceLight, inkLight));
+    const lineDark = yunduHex(extra.theme_line_dark, yunduMuted(surfaceDark, inkDark));
+
+    const bgEntry = yunduFindEntry(zip, 'bg');
+    const dialogBgEntry = yunduFindEntry(zip, 'dialog_bg');
+    const menuTopBgEntry = yunduFindEntry(zip, 'menu_top_bg');
+    const menuBottomBgEntry = yunduFindEntry(zip, 'menu_bottom_bg');
+    const bgBlob = await yunduEntryBlob(zip, bgEntry);
+    const dialogBgBlob = await yunduEntryBlob(zip, dialogBgEntry);
+    const menuTopBgBlob = await yunduEntryBlob(zip, menuTopBgEntry);
+    const menuBottomBgBlob = await yunduEntryBlob(zip, menuBottomBgEntry);
+    const bgDarkBlob = bgBlob || await yunduEntryBlob(zip, yunduFindEntry(zip, 'bg_dark'));
+
+    const d = newParsedUi(name, 'yundu', accent, accent, surfaceLight, surfaceDark);
+    d.backgroundColor = bgLight;
+    d.backgroundColorDark = bgDark;
+    d.foregroundColor = inkLight;
+    d.foregroundColorDark = inkDark;
+    d.mutedColor = mutedLight;
+    d.mutedColorDark = mutedDark;
+    d.borderColor = lineLight;
+    d.borderColorDark = lineDark;
+    d.accentColor = accent;
+    d.accentColorDark = accent;
+    d.tabColor = yunduHex(extra.menu_top_bg_color, surfaceLight);
+    d.tabColorDark = yunduHex(extra.menu_bottom_bg_color, surfaceDark);
+    d.shelfColor = accent;
+    d.shelfColorDark = accent;
+    d.bgBlob = bgBlob;
+    d.bgBlobUrl = yunduBlobUrl(bgBlob);
+    d.bgDarkBlob = bgDarkBlob;
+    d.bgDarkBlobUrl = yunduBlobUrl(bgDarkBlob);
+    d.raw.yundu = {
+      theme,
+      extra,
+      bgEntry,
+      dialogBgEntry,
+      menuTopBgEntry,
+      menuBottomBgEntry,
+      images: {
+        bg: bgBlob,
+        dialogBg: dialogBgBlob,
+        menuTopBg: menuTopBgBlob,
+        menuBottomBg: menuBottomBgBlob
+      }
+    };
+    return d;
+  }
+
+  // Convert 云端阅读 layout Config -> canonical MD3-like readConfig
+  function yunduReadConfigFromLayout(cfg, name, bgFilename = '', bgDarkFilename = '') {
+    const c = cfg || {};
+    const scale = 0.8;
+    const fontSize = Math.max(10, Math.round(yunduNum(c.fontSize, 21) * scale));
+    const lineHeight = yunduNum(c.lineHeight, 1.55);
+    const titleRaw = yunduNum(c.titleSize, 0);
+    const titleSize = Math.max(11, Math.round((titleRaw > 0 ? titleRaw : yunduNum(c.fontSize, 21) + 4) * scale));
+    const indentChars = Math.max(0, Math.round(yunduNum(c.indentChars, 2)));
+    return {
+      name,
+      textSize: fontSize,
+      lineSpacingExtra: Math.max(0, Math.round(yunduNum(c.fontSize, 21) * (lineHeight - 1) * scale)),
+      paragraphSpacing: Math.max(0, Math.round(yunduNum(c.paragraph, 12) * scale)),
+      letterSpacing: +(yunduNum(c.letter, 0) * scale).toFixed(3),
+      paragraphIndent: indentChars >= 2 ? '　　' : (indentChars === 1 ? '　' : ''),
+      paddingLeft: Math.max(0, Math.round(yunduNum(c.marginLeft, 24) * scale)),
+      paddingRight: Math.max(0, Math.round(yunduNum(c.marginRight, 24) * scale)),
+      paddingTop: Math.max(0, Math.round(yunduNum(c.marginTop, 6) * scale)),
+      paddingBottom: Math.max(0, Math.round(yunduNum(c.marginBottom, 36) * scale)),
+      headerPaddingTop: Math.max(0, Math.round(yunduNum(c.headerMarginTop, 0) * scale)),
+      headerPaddingBottom: Math.max(0, Math.round(yunduNum(c.headerMarginBottom, 20) * scale)),
+      footerPaddingTop: Math.max(0, Math.round(yunduNum(c.footerMarginTop, 20) * scale)),
+      footerPaddingBottom: Math.max(0, Math.round(yunduNum(c.footerMarginBottom, 72) * 0.55)),
+      headerPaddingLeft: Math.max(0, Math.round(yunduNum(c.marginLeft, 24) * scale)),
+      headerPaddingRight: Math.max(0, Math.round(yunduNum(c.marginRight, 24) * scale)),
+      footerPaddingLeft: Math.max(0, Math.round(yunduNum(c.marginLeft, 24) * scale)),
+      footerPaddingRight: Math.max(0, Math.round(yunduNum(c.marginRight, 24) * scale)),
+      headerMode: Math.round(yunduNum(c.headerMode, 0)),
+      footerMode: Math.round(yunduNum(c.footerMode, 0)),
+      titleMode: [0, 1, 2].includes(Math.round(yunduNum(c.titleMode, 0))) ? Math.round(yunduNum(c.titleMode, 0)) : 0,
+      titleSize,
+      titleTopSpacing: Math.max(0, Math.round(yunduNum(c.titleTop, 0) * scale)),
+      titleBottomSpacing: Math.max(0, Math.round(yunduNum(c.titleGap, 16) * scale)),
+      textColor: yunduArgb(c.inkLight, '#FFDE000000').slice(2),
+      textColorNight: yunduArgb(c.inkDark, '#FFCFCFCF').slice(2),
+      textAccentColor: yunduArgb(c.accentLight, '#FF3B6FD8').slice(2),
+      textAccentColorNight: yunduArgb(c.accentDark, '#FF8EA2FF').slice(2),
+      bgStr: bgFilename,
+      bgStrNight: bgDarkFilename,
+      bgType: bgFilename ? 2 : 0,
+      bgTypeNight: bgDarkFilename ? 2 : 0,
+      customTipHeaderLeft: c.tipHeaderLeftText || '',
+      customTipHeaderMiddle: c.tipHeaderMiddleText || '',
+      customTipHeaderRight: c.tipHeaderRightText || '',
+      customTipFooterLeft: c.tipFooterLeftText || '',
+      customTipFooterMiddle: c.tipFooterMiddleText || '',
+      customTipFooterRight: c.tipFooterRightText || ''
+    };
+  }
+
+  // Unscaled 云端阅读 geometry for the dedicated preview target
+  function yunduPreviewConfig(rawLayout) {
+    const c = rawLayout || {};
+    const fontSize = Math.max(10, Math.round(yunduNum(c.fontSize, 21)));
+    const titleRaw = yunduNum(c.titleSize, 0);
+    return {
+      textSize: fontSize,
+      lineSpacingExtra: Math.max(0, Math.round(fontSize * (yunduNum(c.lineHeight, 1.55) - 1))),
+      paragraphSpacing: Math.max(0, Math.round(yunduNum(c.paragraph, 12))),
+      letterSpacing: yunduNum(c.letter, 0),
+      paddingLeft: Math.max(0, Math.round(yunduNum(c.marginLeft, 24))),
+      paddingRight: Math.max(0, Math.round(yunduNum(c.marginRight, 24))),
+      paddingTop: Math.max(0, Math.round(yunduNum(c.marginTop, 6))),
+      paddingBottom: Math.max(0, Math.round(yunduNum(c.marginBottom, 36))),
+      headerPaddingTop: Math.max(0, Math.round(yunduNum(c.headerMarginTop, 0))),
+      headerPaddingBottom: Math.max(0, Math.round(yunduNum(c.headerMarginBottom, 20))),
+      footerPaddingTop: Math.max(0, Math.round(yunduNum(c.footerMarginTop, 20))),
+      footerPaddingBottom: Math.max(0, Math.round(yunduNum(c.footerMarginBottom, 72))),
+      titleSize: titleRaw > 0 ? titleRaw : fontSize + 4,
+      titleTopSpacing: Math.max(0, Math.round(yunduNum(c.titleTop, 0))),
+      titleBottomSpacing: Math.max(0, Math.round(yunduNum(c.titleGap, 16)))
+    };
+  }
+
+  async function extractYunduReader(zip, layoutRoot, dirPrefix = '') {
+    const cfg = (layoutRoot && layoutRoot.layout && typeof layoutRoot.layout === 'object')
+      ? layoutRoot.layout : {};
+    const name = layoutRoot.name || cfg.name || '云端阅读排版';
+    const bgLightEntry = yunduFindEntry(zip, 'bg_light', dirPrefix);
+    const bgDarkEntry = yunduFindEntry(zip, 'bg_dark', dirPrefix);
+    const bgEinkEntry = yunduFindEntry(zip, 'bg_eink', dirPrefix);
+    const bgBlob = await yunduEntryBlob(zip, bgLightEntry);
+    const bgDarkBlob = await yunduEntryBlob(zip, bgDarkEntry);
+    const bgEinkBlob = await yunduEntryBlob(zip, bgEinkEntry);
+    const layout = { ...cfg };
+    layout.bgImageLight = layout.bgImageLight || bgLightEntry;
+    layout.bgImageDark = layout.bgImageDark || bgDarkEntry;
+    layout.bgImageEink = layout.bgImageEink || bgEinkEntry;
+
+    const extraFiles = {};
+    const knownBg = [bgLightEntry, bgDarkEntry, bgEinkEntry].filter(Boolean).map(n => n.split('/').pop());
+    for (const fn of Object.keys(zip.files)) {
+      if (zip.files[fn].dir || (dirPrefix && !fn.startsWith(dirPrefix))) continue;
+      const base = fn.split('/').pop();
+      if (knownBg.includes(base) || base === 'layout.json') continue;
+      if (/^font\./i.test(base) || /^dialog_font\./i.test(base)
+        || /^menu_top\./i.test(base) || /^menu_bottom\./i.test(base)
+        || /^title_bg\./i.test(base) || /\.(ttf|otf|png|jpe?g|webp|gif|bmp)$/i.test(base)) {
+        extraFiles[base] = await zip.file(fn).async('blob');
+      }
+    }
+
+    const readCfg = yunduReadConfigFromLayout(layout, name,
+      bgLightEntry ? bgLightEntry.split('/').pop() : '',
+      bgDarkEntry ? bgDarkEntry.split('/').pop() : '');
+    const r = {
+      name,
+      sourceFormat: 'yundu',
+      textColor: yunduHex(layout.inkLight, '#DE000000'),
+      textColorNight: yunduHex(layout.inkDark, '#CFCFCF'),
+      backgroundColor: yunduHex(layout.bgLight, '#F7F7FA'),
+      backgroundColorNight: yunduHex(layout.bgDark, '#111113'),
+      primaryColor: yunduHex(layout.accentLight, '#3B6FD8'),
+      primaryColorNight: yunduHex(layout.accentDark, '#8EA2FF'),
+      readConfig: readCfg,
+      layoutConfig: { ...readCfg },
+      rawYundu: layout,
+      rawLayoutRoot: layoutRoot,
+      bgBlob,
+      bgBlobUrl: yunduBlobUrl(bgBlob),
+      bgDarkBlob,
+      bgDarkBlobUrl: yunduBlobUrl(bgDarkBlob),
+      extraFiles
+    };
+    return r;
+  }
+
+  function buildYunduLayoutConfig(r, name, entries) {
+    const e = entries || {};
+    const std = JSON.parse(JSON.stringify(YUNDU_STANDARD_LAYOUT));
+    const base = (r && r.rawYundu && typeof r.rawYundu === 'object')
+      ? { ...std, ...JSON.parse(JSON.stringify(r.rawYundu)) } : std;
+    if (!r) return base;
+    if (r.sourceFormat === 'yundu' && r.rawYundu) {
+      base.name = r.rawYundu.name || name;
+      if (e.bgLight) base.bgImageLight = e.bgLight; else delete base.bgImageLight;
+      if (e.bgDark) base.bgImageDark = e.bgDark; else delete base.bgImageDark;
+      if (e.menuTop) base.menuTopBgImage = e.menuTop;
+      if (e.menuBottom) base.menuBottomBgImage = e.menuBottom;
+      if (e.font) base.fontFile = e.font;
+      if (e.titleBg && base.extras && typeof base.extras === 'object') base.extras.title_bg_image = e.titleBg;
+      for (const k of ['bgImageLight', 'bgImageDark', 'bgImageEink']) {
+        if (!base[k]) delete base[k];
+      }
+      base.bgImageDim = 0;
+      base.bgAlpha = 100;
+      return base;
+    }
+    const rc = r.readConfig || {};
+    const l = r.layoutConfig || {};
+    const src = { ...rc, ...l };
+    const fontSize = Math.max(10, Math.round(yunduNum(src.textSize ?? src.fontSize, 17) / 0.8));
+    const rawLineSpacing = yunduNum(src.lineSpacingExtra ?? src.lineSpacing, 10);
+    const lineSpacing = rawLineSpacing > 0 ? rawLineSpacing : 10;
+    const bodySize = Math.max(10, yunduNum(src.textSize ?? src.fontSize, 17));
+    const titleAbs = Math.max(0, yunduNum(src.titleSize, 0));
+    const titleIsDelta = r.sourceFormat === 'archive' || (titleAbs > 0 && titleAbs < bodySize + 2);
+    const titleSp = Math.round((titleIsDelta ? bodySize + titleAbs : (titleAbs || bodySize + 4)) / 0.8);
+    const indent = String(src.paragraphIndent ?? '');
+
+    const computed = {
+      name,
+      bgLight: yunduHex(r.backgroundColor, '#F7F7FA'),
+      bgDark: yunduHex(r.backgroundColorNight, '#111113'),
+      bgEink: '#FFFFFF',
+      inkLight: yunduArgb(r.textColor, '#FFDE000000'),
+      inkDark: yunduArgb(r.textColorNight, '#FFCFCFCF'),
+      inkEink: '#FF111111',
+      accentLight: yunduArgb(r.primaryColor, '#FF3B6FD8'),
+      accentDark: yunduArgb(r.primaryColorNight, '#FF8EA2FF'),
+      accentEink: '#FF000000',
+      bgImageLight: e.bgLight || '',
+      bgImageDark: e.bgDark || '',
+      bgImageEink: '',
+      bgImageDim: 0,
+      bgAlpha: 100,
+      font: base.font || 'system',
+      fontFile: e.font || '',
+      fontWeight: yunduNum(src.fontWeight, 400),
+      fontSize,
+      paragraph: Math.round(yunduNum(src.paragraphSpacing, 10) / 0.8),
+      indentChars: (indent.match(/　/g) || []).length || yunduNum(src.indentChars, 2),
+      marginLeft: Math.round(yunduNum(src.paddingLeft, 19) / 0.8),
+      marginRight: Math.round(yunduNum(src.paddingRight, 19) / 0.8),
+      marginTop: Math.round(yunduNum(src.paddingTop, 5) / 0.8),
+      marginBottom: Math.round(yunduNum(src.paddingBottom, 20) / 0.8),
+      letter: +(yunduNum(src.letterSpacing, 0) / 0.8).toFixed(2),
+      lineHeight: +Math.max(1.0, 1 + lineSpacing / fontSize).toFixed(2),
+      headerMarginTop: Math.round(yunduNum(src.headerPaddingTop, 0) / 0.8),
+      headerMarginBottom: Math.round(yunduNum(src.headerPaddingBottom, 16) / 0.8),
+      footerMarginTop: Math.round(yunduNum(src.footerPaddingTop, 11) / 0.8),
+      footerMarginBottom: Math.round(yunduNum(src.footerPaddingBottom, 40) / 0.55),
+      headerMode: Math.round(yunduNum(src.headerMode, 0)),
+      footerMode: Math.round(yunduNum(src.footerMode, 0)),
+      titleMode: Math.round(yunduNum(src.titleMode, 0)),
+      titleSize: titleSp,
+      titleTop: Math.round(yunduNum(src.titleTopSpacing ?? src.titleTop, 0) / 0.8),
+      titleGap: Math.round(yunduNum(src.titleBottomSpacing ?? src.titleGap, 20) / 0.8)
+    };
+    const result = { ...base, ...computed };
+    for (const k of ['bgImageLight', 'bgImageDark', 'bgImageEink']) {
+      if (!result[k]) delete result[k];
+    }
+    return result;
+  }
+
+  function buildYunduThemeJson(d, r, name, entries) {
+    const e = entries || {};
+    const raw = d && d.raw && d.raw.yundu;
+    const stdTheme = JSON.parse(JSON.stringify(YUNDU_STANDARD_THEME));
+    const theme = raw && raw.theme
+      ? { ...stdTheme, ...JSON.parse(JSON.stringify(raw.theme)) }
+      : stdTheme;
+    const extra = { ...stdTheme.extra, ...(theme.extra && typeof theme.extra === 'object' ? theme.extra : {}) };
+    const isYundu = !!(raw && raw.theme);
+    theme.name = name;
+    // Fixed export policy: no dimming, fully opaque, no blur.
+    theme.appBgBlur = 0;
+    theme.appBgDim = 0;
+    theme.appBgAlpha = 100;
+    extra.theme_bg_blur = '0';
+    extra.theme_bg_dim = '0';
+    extra.theme_bg_alpha = '100';
+    if (d) {
+      if (!isYundu) {
+        theme.accent = yunduHex(d.primaryColor, theme.accent);
+        theme.bgLight = yunduHex(d.backgroundColor, theme.bgLight);
+        theme.surfaceLight = yunduHex(d.cardColor, theme.surfaceLight);
+        theme.bgDark = yunduHex(d.backgroundColorDark, theme.bgDark);
+        theme.surfaceDark = yunduHex(d.cardColorDark, theme.surfaceDark);
+      }
+      if (e.bg) theme.appBg = e.bg;
+      if (!isYundu) {
+        if (!extra.theme_ink_light) extra.theme_ink_light = yunduHex(d.foregroundColor, '');
+        if (!extra.theme_ink_dark) extra.theme_ink_dark = yunduHex(d.foregroundColorDark, '');
+        extra.theme_title_light = extra.theme_title_light || extra.theme_ink_light;
+        extra.theme_title_dark = extra.theme_title_dark || extra.theme_ink_dark;
+        if (!extra.theme_muted_light) extra.theme_muted_light = yunduHex(d.mutedColor, '');
+        if (!extra.theme_muted_dark) extra.theme_muted_dark = yunduHex(d.mutedColorDark, '');
+        if (!extra.theme_line_light) extra.theme_line_light = yunduHex(d.borderColor, '');
+        if (!extra.theme_line_dark) extra.theme_line_dark = yunduHex(d.borderColorDark, '');
+        extra.theme_icon_light = extra.theme_icon_light || extra.theme_title_light;
+        extra.theme_icon_dark = extra.theme_icon_dark || extra.theme_title_dark;
+        if (!extra.dialog_bg_color) extra.dialog_bg_color = theme.surfaceLight;
+        if (!extra.menu_top_bg_color) extra.menu_top_bg_color = theme.surfaceLight;
+        if (!extra.menu_bottom_bg_color) extra.menu_bottom_bg_color = theme.surfaceDark;
+      }
+      if (e.dialogBg) extra.dialog_bg_image = e.dialogBg;
+      if (e.menuTopBg) extra.menu_top_bg_image = e.menuTopBg;
+      if (e.menuBottomBg) extra.menu_bottom_bg_image = e.menuBottomBg;
+    }
+    if (r) {
+      if (!isYundu) {
+        theme.rBgLight = yunduHex(r.backgroundColor, theme.rBgLight);
+        theme.rInkLight = yunduArgb(r.textColor, theme.rInkLight);
+        theme.rAccentLight = yunduArgb(r.primaryColor, theme.rAccentLight);
+        theme.rBgDark = yunduHex(r.backgroundColorNight, theme.rBgDark);
+        theme.rInkDark = yunduArgb(r.textColorNight, theme.rInkDark);
+        theme.rAccentDark = yunduArgb(r.primaryColorNight, theme.rAccentDark);
+        if (!extra.reader_bg_light) extra.reader_bg_light = e.bg || theme.rBgLight;
+        if (!extra.reader_bg_dark) extra.reader_bg_dark = e.bg || theme.rBgDark;
+        extra.reader_ink_light = extra.reader_ink_light || theme.rInkLight;
+        extra.reader_ink_dark = extra.reader_ink_dark || theme.rInkDark;
+        extra.text_accent_light = extra.text_accent_light || theme.rAccentLight;
+        extra.text_accent_dark = extra.text_accent_dark || theme.rAccentDark;
+      }
+    }
+    for (const key of ['reader_bg_light', 'reader_bg_dark', 'reader_bg_eink']) {
+      if (extra[key]) extra[key] = String(extra[key]).split(/[\\/]/).pop();
+    }
+    theme.readerIncluded = !!r;
+    theme.extra = extra;
+    return theme;
+  }
+
+  // Android's ZipOutputStream always sets the UTF-8 flag (0x800) on local and
+  // central headers; mirror that so the ZIP matches native APK exports.
+  function yunduZipUtf8Flag(arrayBuffer) {
+    const b = new Uint8Array(arrayBuffer);
+    const view = new DataView(b.buffer);
+    let eocd = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd >= 0) {
+      const count = view.getUint16(eocd + 10, true);
+      let pos = view.getUint32(eocd + 16, true);
+      for (let n = 0; n < count && pos + 46 <= b.length; n++) {
+        if (view.getUint32(pos, true) !== 0x02014b50) break;
+        view.setUint16(pos + 8, view.getUint16(pos + 8, true) | 0x0800, true);
+        const local = view.getUint32(pos + 42, true);
+        if (local + 30 <= b.length && view.getUint32(local, true) === 0x04034b50) {
+          view.setUint16(local + 6, view.getUint16(local + 6, true) | 0x0800, true);
+        }
+        pos += 46 + view.getUint16(pos + 28, true) + view.getUint16(pos + 30, true) + view.getUint16(pos + 32, true);
+      }
+    }
+    return new Blob([b], { type: 'application/zip' });
+  }
+
+  async function generateYunduBlob(uiItem, readerItem, mode = 'full') {
+    let d = uiItem && uiItem.parsedUi;
+    let r = readerItem && readerItem.parsedReader;
+    if (mode === 'ui') r = null;
+    if (mode === 'reader') d = null;
+    if (!d && !r) return null;
+    const name = getItemExportName(uiItem || readerItem) || '云端阅读主题';
+    const zip = new JSZip();
+    const entries = {};
+    const rawImages = d && d.raw && d.raw.yundu && d.raw.yundu.images ? d.raw.yundu.images : {};
+    const addEntry = (path, data) => zip.file(path, data, { createFolders: false });
+    const uiImages = [];
+
+    if (d && d.bgBlob) {
+      entries.bg = 'bg.' + await imageExtension(d.bgBlob);
+      uiImages.push([entries.bg, d.bgBlob]);
+    } else if (rawImages.bg && d && d.raw.yundu.bgEntry) {
+      entries.bg = d.raw.yundu.bgEntry;
+      uiImages.push([entries.bg, rawImages.bg]);
+    }
+    if (rawImages.dialogBg && d && d.raw.yundu.dialogBgEntry) {
+      entries.dialogBg = d.raw.yundu.dialogBgEntry;
+      uiImages.push([entries.dialogBg, rawImages.dialogBg]);
+    }
+    if (rawImages.menuTopBg && d && d.raw.yundu.menuTopBgEntry) {
+      entries.menuTopBg = d.raw.yundu.menuTopBgEntry;
+      uiImages.push([entries.menuTopBg, rawImages.menuTopBg]);
+    }
+    if (rawImages.menuBottomBg && d && d.raw.yundu.menuBottomBgEntry) {
+      entries.menuBottomBg = d.raw.yundu.menuBottomBgEntry;
+      uiImages.push([entries.menuBottomBg, rawImages.menuBottomBg]);
+    }
+
+    const readerEntries = {};
+    const readerImages = [];
+    if (r && r.bgBlob) {
+      readerEntries.bgLight = 'bg_light.' + await imageExtension(r.bgBlob);
+      readerImages.push([readerEntries.bgLight, r.bgBlob]);
+    }
+    if (r && r.bgDarkBlob) {
+      readerEntries.bgDark = 'bg_dark.' + await imageExtension(r.bgDarkBlob);
+      readerImages.push([readerEntries.bgDark, r.bgDarkBlob]);
+    }
+    if (r && r.extraFiles) {
+      Object.keys(r.extraFiles).forEach(base => {
+        const blob = r.extraFiles[base];
+        if (!blob || typeof blob === 'string') return;
+        readerImages.push([base, blob]);
+        if (/^font\./i.test(base)) readerEntries.font = base;
+        else if (/^menu_top\./i.test(base)) readerEntries.menuTop = base;
+        else if (/^menu_bottom\./i.test(base)) readerEntries.menuBottom = base;
+        else if (/^title_bg\./i.test(base)) readerEntries.titleBg = base;
+        else if (/^dialog_font\./i.test(base)) readerEntries.dialogFont = base;
+      });
+    }
+
+    if (d) {
+      const themeJson = buildYunduThemeJson(d, r, name, { ...entries, ...readerEntries });
+      // APK's ReadingThemeZip.exportConfig writes theme.json as the first ZIP entry.
+      addEntry('theme.json', JSON.stringify({
+        format: 'yundu-theme-zip',
+        version: YUNDU_THEME_VERSION,
+        theme: themeJson
+      }, null, 2));
+      uiImages.forEach(([path, blob]) => addEntry(path, blob));
+    }
+
+    if (r) {
+      const layout = buildYunduLayoutConfig(r, name, readerEntries);
+      if (layout.extras && typeof layout.extras === 'string') {
+        try { layout.extras = JSON.parse(layout.extras); } catch (e) { delete layout.extras; }
+      }
+      const layoutJson = JSON.stringify({
+        format: 'yundu-layout',
+        version: YUNDU_LAYOUT_VERSION,
+        name: layout.name || name,
+        app: YUNDU_STANDARD_APP,
+        note: YUNDU_STANDARD_NOTE,
+        layout
+      });
+      if (mode === 'full') {
+        addEntry('reader/layout.json', layoutJson);
+        readerImages.forEach(([base, blob]) => addEntry('reader/' + base, blob));
+      }
+      // Root layout.json makes the package importable through 阅读 → 导入布局排版.
+      addEntry('layout.json', layoutJson);
+      readerImages.forEach(([base, blob]) => addEntry(base, blob));
+    }
+
+    const bytes = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+    return yunduZipUtf8Flag(bytes);
+  }
+
   function newParsedUi(name, type, primaryColor = '#FF8909', primaryColorDark = '#9CB09D', cardColor = '#FFFFFF', cardColorDark = '#2C343A') {
     const primary = toCssColor(primaryColor, '#8A9E8B');
     const primaryDark = toCssColor(primaryColorDark, '#9CB09D');
@@ -2491,6 +3060,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const r = item && item.parsedReader;
     if (!r) return {};
     const src = r.readConfig || {};
+    if (target === 'yundu') {
+      if (r.sourceFormat === 'yundu' && r.rawYundu) return yunduPreviewConfig(r.rawYundu);
+      return buildYunduLayoutConfig(r, getItemExportName(item), {});
+    }
     if (target === 'archive') {
       if (r.sourceFormat === 'archive' && r.readConfig) return src;
       return buildArchiveReadConfig(r, getItemExportName(item), '', '');
@@ -2645,7 +3218,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function updateCalibrationUI(item) {
     if (!layoutCalibration) return;
     const sourceLabel = (item && item.sourceFormat ? item.sourceFormat : 'auto').toUpperCase();
-    const targetLabel = state.previewTarget === 'archive' ? 'ARCHIVE' : 'MD3';
+    const targetLabel = state.previewTarget === 'archive' ? 'ARCHIVE'
+      : state.previewTarget === 'yundu' ? '云端阅读' : 'MD3';
     if (calFormatBadge) calFormatBadge.textContent = `${sourceLabel} → ${targetLabel}`;
     if (calTargets) {
       calTargets.querySelectorAll('[data-preview-target]').forEach(btn => {
@@ -3691,6 +4265,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const base = safeTargetName(name);
     const meta = FORMAT_META[format] || FORMAT_META.md3;
     if (format === 'reeden') return `${base}_Reeden.red`;
+    if (format === 'yundu') {
+      if (mode === 'ui') return `${base}_云端阅读主题.zip`;
+      if (mode === 'reader') return `${base}_云端阅读排版.zip`;
+      return `${base}_yundu-theme.zip`;
+    }
     if (mode === 'ui') return `${base}_${meta.label}主题.zip`;
     if (mode === 'reader') return `${base}_${meta.label}排版.zip`;
     return `${base}_${meta.label}.zip`;
@@ -3699,6 +4278,7 @@ document.addEventListener('DOMContentLoaded', () => {
   async function generateTargetBlob(format, mode, pair) {
     if (!pair) return null;
     if (format === 'reeden') return generateReedenBlob(pair.ui, pair.reader);
+    if (format === 'yundu') return generateYunduBlob(pair.ui, pair.reader, mode);
     if (format === 'archive') {
       if (mode === 'ui') return generateArchiveUiBlob(pair.ui);
       if (mode === 'reader') return generateArchiveReaderBlob(pair.reader);
@@ -3709,11 +4289,25 @@ document.addEventListener('DOMContentLoaded', () => {
     return null;
   }
 
-  async function exportSources(activeItem, mode = 'full') {
+  async function exportSources(activeItem, mode = 'full', onlySelected = false) {
     const format = FORMAT_META[state.exportFormat] ? state.exportFormat : 'md3';
-    const pair = format === 'reeden' ? getReedenPair(activeItem) : resolveSourcePair(activeItem);
+    const pair = ['reeden', 'yundu'].includes(format) ? getReedenPair(activeItem) : resolveSourcePair(activeItem);
     const name = getItemExportName(activeItem) || getItemExportName(pair.ui) || getItemExportName(pair.reader);
     const results = [];
+
+    if (format === 'yundu') {
+      const jobs = onlySelected
+        ? (mode === 'ui' ? (pair.ui ? ['ui'] : []) : mode === 'reader' ? (pair.reader ? ['reader'] : []) : (pair.ui && pair.reader ? ['full'] : pair.ui ? ['ui'] : pair.reader ? ['reader'] : []))
+        : (pair.ui && pair.reader ? ['ui', 'reader', 'full'] : (pair.ui ? ['ui'] : pair.reader ? ['reader'] : []));
+      for (const job of jobs) {
+        const blob = await generateYunduBlob(pair.ui, pair.reader, job);
+        if (!blob) continue;
+        const filename = buildExportFilename(name, format, job);
+        downloadBlob(blob, filename, blob.size);
+        results.push({ blob, filename, mode: job });
+      }
+      return results;
+    }
 
     if (format === 'reeden') {
       if (!pair.ui || !pair.reader) return results;
@@ -3789,7 +4383,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setRowBusy(exportUiBtn, true);
     try {
-      const results = await exportSources(activeItem, 'ui');
+      const results = await exportSources(activeItem, 'ui', true);
       if (!results.length) throw new Error('No UI module');
       activeItem.status = 'done';
       showExportTip(results);
@@ -3812,7 +4406,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setRowBusy(exportReaderBtn, true);
     try {
-      const results = await exportSources(activeItem, 'reader');
+      const results = await exportSources(activeItem, 'reader', true);
       if (!results.length) throw new Error('No typography module');
       activeItem.status = 'done';
       showExportTip(results);
@@ -3824,6 +4418,26 @@ document.addEventListener('DOMContentLoaded', () => {
       renderQueue();
     }
   });
+
+  if (exportFullBtn) {
+    exportFullBtn.addEventListener('click', async () => {
+      const activeItem = state.queue.find(q => q.id === state.activeId);
+      if (!activeItem) return;
+      setRowBusy(exportFullBtn, true);
+      try {
+        const results = await exportSources(activeItem, 'full', true);
+        if (!results.length) throw new Error('No theme or typography module');
+        activeItem.status = 'done';
+        showExportTip(results);
+      } catch (err) {
+        console.error('[exportFullBtn error]', err);
+      } finally {
+        setRowBusy(exportFullBtn, false);
+        updateExportPanel();
+        renderQueue();
+      }
+    });
+  }
 
   const batchModeGroup = $('batchModeGroup');
   if (batchModeGroup) {
@@ -3870,7 +4484,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           const pair = resolveSourcePair(item);
           const name = getItemExportName(item);
-          const jobs = format === 'reeden'
+          const jobs = ['reeden', 'yundu'].includes(format)
             ? ['full']
             : (mode === 'ui' ? ['ui'] : mode === 'reader' ? ['reader'] : ['ui', 'reader']);
           for (const job of jobs) {
@@ -4427,16 +5041,22 @@ document.addEventListener('DOMContentLoaded', () => {
     box.style.display = 'block';
 
     const isRed = /\.red$/i.test(filename);
-    const isArchive = /_Archive/i.test(filename) || state.exportFormat === 'archive';
-    const icon = isRed ? 'fa-book-open' : isArchive ? 'fa-box-archive' : 'fa-file-zipper';
-    const packageLabel = isRed ? 'Reeden 主题包' : isArchive ? 'Archive 原生包' : 'MD3 原生包';
+    const isYundu = /yundu-theme\.zip$/i.test(filename) || /云端阅读/.test(filename);
+    const isArchive = !isYundu && (/_Archive/i.test(filename) || state.exportFormat === 'archive');
+    const yunduMode = /云端阅读主题\.zip$/i.test(filename) ? 'ui'
+      : /云端阅读排版\.zip$/i.test(filename) ? 'reader' : 'full';
+    const yunduTitle = yunduMode === 'ui' ? '主题美化' : yunduMode === 'reader' ? '排版美化' : '主题+排版';
+    const yunduIcon = yunduMode === 'ui' ? 'fa-palette' : yunduMode === 'reader' ? 'fa-book-open-reader' : 'fa-layer-group';
+    const icon = isRed ? 'fa-book-open' : isYundu ? yunduIcon : isArchive ? 'fa-box-archive' : 'fa-file-zipper';
+    const packageLabel = isRed ? 'Reeden 主题包' : isYundu ? '云端阅读原生包' : isArchive ? 'Archive 原生包' : 'MD3 原生包';
     const safeFilename = escapeHtml(filename);
     const card = document.createElement('div');
-    card.className = 'download-card';
+    card.className = isYundu ? 'download-card download-card-yundu' : 'download-card';
+    card.dataset.mode = isYundu ? yunduMode : '';
     card.innerHTML = `
       <span class="dl-icon"><i class="fa-solid ${icon}"></i></span>
       <div class="dl-info">
-        <div class="dl-name" title="${safeFilename}">${safeFilename}</div>
+        <div class="dl-name" title="${safeFilename}">${isYundu ? yunduTitle : safeFilename}</div>
         <div class="dl-meta">${packageLabel}${size ? ` · ${formatBytes(size)}` : ''}</div>
       </div>
       <a href="${url}" download="${safeFilename}" class="btn-dl-now" title="下载 ${safeFilename}">
@@ -4447,7 +5067,12 @@ document.addEventListener('DOMContentLoaded', () => {
       </a>
       ${typeof navigator.share === 'function' ? '<button type="button" class="btn-dl-open btn-dl-share">分享</button>' : ''}
     `;
-    list.prepend(card);
+    if (isYundu) {
+      list.classList.add('is-yundu-grid');
+      list.appendChild(card);
+    } else {
+      list.prepend(card);
+    }
     const shareBtn = card.querySelector('.btn-dl-share');
     if (shareBtn) {
       shareBtn.addEventListener('click', async () => {
@@ -4479,8 +5104,11 @@ document.addEventListener('DOMContentLoaded', () => {
       .map(item => `<span class="tip-filename">${escapeHtml(item.filename)}</span>`)
       .join('<br>');
     const target = FORMAT_META[state.exportFormat] || FORMAT_META.md3;
+    const importNote = state.exportFormat === 'yundu'
+      ? '请在「云端阅读 → 阅读主题 → 导入」中选择此 ZIP，主题与排版会一起导入；此包也兼容「阅读 → 导入布局排版」。'
+      : `${target.note}。`;
     tipBox.style.display = 'block';
-    tipBox.innerHTML = `<i class="fa-solid fa-circle-check"></i> <b>已生成 ${target.label} 原生包：</b><br>${files}<br>${target.note}。`;
+    tipBox.innerHTML = `<i class="fa-solid fa-circle-check"></i> <b>已生成 ${target.label} 原生包：</b><br>${files}<br>${importNote}`;
   }
 
   const clearDownloadsBtn = $('clearDownloadsBtn');

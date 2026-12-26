@@ -839,7 +839,7 @@ html.is-qq-browser .file-input-overlay {
 
 .cal-targets {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -1992,13 +1992,19 @@ body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.format-switch-3 .format-chip {
+.format-switch-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.format-switch-3 .format-chip,
+.format-switch-4 .format-chip {
   gap: 4px;
   padding: 6px 4px;
   font-size: 10px;
 }
 
-.format-switch-3 .format-chip small {
+.format-switch-3 .format-chip small,
+.format-switch-4 .format-chip small {
   font-size: 7.5px;
 }
 
@@ -2630,6 +2636,35 @@ body {
 }
 
 .dl-meta { margin-top: 1px; font-size: 7.5px; color: var(--txt-muted); }
+
+.download-list.is-yundu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  max-height: none;
+  overflow: visible;
+}
+
+.download-card-yundu {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 9px 6px;
+  text-align: center;
+}
+
+.download-card-yundu .dl-icon {
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.download-card-yundu .dl-info { flex: none; }
+.download-card-yundu .dl-name { font-size: 10px; }
+.download-card-yundu .btn-dl-now { justify-content: center; padding: 5px 8px; font-size: 10px; }
+.download-card-yundu .btn-dl-open { display: none; }
 
 .btn-dl-now {
   padding: 4px 7px;
