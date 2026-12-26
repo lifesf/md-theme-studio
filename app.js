@@ -2761,7 +2761,7 @@ document.addEventListener('DOMContentLoaded', () => {
       marginTop: Math.round(yunduNum(src.paddingTop, 5) / 0.8),
       marginBottom: Math.round(yunduNum(src.paddingBottom, 20) / 0.8),
       letter: +(yunduNum(src.letterSpacing, 0) / 0.8).toFixed(2),
-      lineHeight: +Math.max(1.0, 1 + lineSpacing / fontSize).toFixed(2),
+      lineHeight: +Math.max(1.0, 1 + lineSpacing / bodySize).toFixed(4),
       headerMarginTop: Math.round(yunduNum(src.headerPaddingTop, 0) / 0.8),
       headerMarginBottom: Math.round(yunduNum(src.headerPaddingBottom, 16) / 0.8),
       footerMarginTop: Math.round(yunduNum(src.footerPaddingTop, 11) / 0.8),
@@ -3061,8 +3061,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!r) return {};
     const src = r.readConfig || {};
     if (target === 'yundu') {
-      if (r.sourceFormat === 'yundu' && r.rawYundu) return yunduPreviewConfig(r.rawYundu);
-      return buildYunduLayoutConfig(r, getItemExportName(item), {});
+      const yunduLayout = r.sourceFormat === 'yundu' && r.rawYundu
+        ? r.rawYundu
+        : buildYunduLayoutConfig(r, getItemExportName(item), {});
+      return yunduReadConfigFromLayout(yunduLayout, getItemExportName(item));
     }
     if (target === 'archive') {
       if (r.sourceFormat === 'archive' && r.readConfig) return src;
